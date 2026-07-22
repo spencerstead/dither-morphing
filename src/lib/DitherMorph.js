@@ -17,22 +17,41 @@ export class DitherMorph {
     if (!gl) throw new Error('WebGL is required.');
     this.regl = createREGL({ gl, profile: false });
     this.buffers = {
-      position0: this.regl.buffer(), control: this.regl.buffer(), position1: this.regl.buffer(),
-      color0: this.regl.buffer(), color1: this.regl.buffer(), presence0: this.regl.buffer(), presence1: this.regl.buffer()
+      position0: this.regl.buffer(),
+      control: this.regl.buffer(),
+      position1: this.regl.buffer(),
+      color0: this.regl.buffer(),
+      color1: this.regl.buffer(),
+      presence0: this.regl.buffer(),
+      presence1: this.regl.buffer()
     };
     this.drawPoints = this.regl({
       vert: vertexShader,
       frag: fragmentShader,
       attributes: {
-        aPosition0: this.buffers.position0, aControl: this.buffers.control, aPosition1: this.buffers.position1,
-        aColor0: this.buffers.color0, aColor1: this.buffers.color1,
-        aPresence0: this.buffers.presence0, aPresence1: this.buffers.presence1
+        aPosition0: this.buffers.position0,
+        aControl: this.buffers.control,
+        aPosition1: this.buffers.position1,
+        aColor0: this.buffers.color0,
+        aColor1: this.buffers.color1,
+        aPresence0: this.buffers.presence0,
+        aPresence1: this.buffers.presence1
       },
       uniforms: {
-        uMorph: this.regl.prop('morph'), uMouse: this.regl.prop('mouse'), uMouseActive: this.regl.prop('mouseActive'),
-        uRadius: this.regl.prop('radius'), uPull: this.regl.prop('pull'), uAspect: this.regl.prop('aspect'),
-        uPointSize: this.regl.prop('pointSize'), uDpr: this.regl.prop('dpr'), uCircle: this.regl.prop('circle'),
-        uBreathingEnabled: this.regl.prop('breathingEnabled'), uTime: this.regl.prop('time'), uIdleAmount: this.regl.prop('idleAmount')
+        uMorph: this.regl.prop('morph'),
+        uMouse: this.regl.prop('mouse'),
+        uMouseActive: this.regl.prop('mouseActive'),
+        uRadius: this.regl.prop('radius'),
+        uPull: this.regl.prop('pull'),
+        uAspect: this.regl.prop('aspect'),
+        uPointSize: this.regl.prop('pointSize'),
+        uDpr: this.regl.prop('dpr'),
+        uCircle: this.regl.prop('circle'),
+        uTime: this.regl.prop('time'),
+        uIdleAmount: this.regl.prop('idleAmount'),
+        uMicroDriftEnabled: this.regl.prop('microDriftEnabled'),
+        uNoiseFieldEnabled: this.regl.prop('noiseFieldEnabled'),
+        uGridStep: this.regl.prop('gridStep')
       },
       primitive: 'points',
       count: this.regl.prop('count'),
@@ -100,8 +119,12 @@ export class DitherMorph {
     this.onStatus(`Building ${this.images.length} Bayer fields…`);
     const inkColor = hexToRgb(settings.inkColor);
     this.dataSets = this.images.map(image => createDitherDataSet(image.source, {
-      cols: this.cols, rows: this.rows, contrast: Number(settings.contrast), invert: settings.invert,
-      colorMode: settings.colorMode, inkColor
+      cols: this.cols,
+      rows: this.rows,
+      contrast: Number(settings.contrast),
+      invert: settings.invert,
+      colorMode: settings.colorMode,
+      inkColor
     }));
     this.pairCache.clear();
     this.activePair = '';
@@ -147,7 +170,7 @@ export class DitherMorph {
     const time = (performance.now() - this.startTime) * 0.001;
     const morphStillness = 1 - clamp(Math.abs(this.target - this.current) * 18, 0, 1);
     const pointerStillness = 1 - clamp(this.mouse.active * 1.1, 0, 1);
-    const idleAmount = (this.settings.breathing ? 1 : 0) * morphStillness * pointerStillness;
+    const idleAmount = morphStillness * pointerStillness;
 
     this.regl.poll();
     this.regl.clear({ color: [...background, transparentBackground ? 0 : 1], depth: 1 });
@@ -161,9 +184,11 @@ export class DitherMorph {
       pointSize,
       dpr,
       circle: this.settings.shape === 'circle' ? 1 : 0,
-      breathingEnabled: this.settings.breathing ? 1 : 0,
       time,
       idleAmount,
+      microDriftEnabled: this.settings.microDrift ? 1 : 0,
+      noiseFieldEnabled: this.settings.noiseField ? 1 : 0,
+      gridStep: [2 / Math.max(1, this.cols), 2 / Math.max(1, this.rows)],
       count: this.particleCount
     });
     this.onFrame({ current: clampedCurrent, imageCount: this.images.length, activeCount: this.dataSets[Math.round(clampedCurrent)]?.activeCount || 0 });

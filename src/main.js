@@ -19,7 +19,8 @@ const controls = {
   bgColor: document.querySelector('#bgColor'),
   inkColor: document.querySelector('#inkColor'),
   invert: document.querySelector('#invert'),
-  breathing: document.querySelector('#breathing'),
+  microDrift: document.querySelector('#microDrift'),
+  noiseField: document.querySelector('#noiseField'),
   transparentExport: document.querySelector('#transparentExport')
 };
 
@@ -34,7 +35,8 @@ const settings = () => ({
   bgColor: controls.bgColor.value,
   inkColor: controls.inkColor.value,
   invert: controls.invert.checked,
-  breathing: controls.breathing.checked,
+  microDrift: controls.microDrift.checked,
+  noiseField: controls.noiseField.checked,
   transparentExport: controls.transparentExport.checked
 });
 

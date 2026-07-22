@@ -82,7 +82,8 @@ const settings = {
   bgColor: '#f4f3ef',
   inkColor: '#111111',
   invert: false,
-  breathing: true,
+  microDrift: true,
+  noiseField: true,
   transparentExport: false
 };
 
@@ -156,7 +157,8 @@ Call `morph.destroy()` when the section is removed or when a client-side route u
 
 ## New in this version
 
-- **Threshold breathing toggle**: a subtle idle shimmer that only becomes active when the field is at rest.
+- **Micro-drift toggle**: subtle per-particle idle motion when the field is at rest.
+- **Noise field toggle**: a low-amplitude evolving flow field that gently animates the static image.
 - **Transparent PNG export option**: export the current frame without the background color.
 
 ### Export with transparency

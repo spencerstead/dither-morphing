@@ -21,6 +21,8 @@ uniform float uTime;
 uniform float uIdleAmount;
 uniform float uMicroDriftEnabled;
 uniform float uNoiseFieldEnabled;
+uniform float uMicroDriftStrength;
+uniform float uNoiseFieldStrength;
 uniform vec2 uGridStep;
 
 varying vec3 vColor;
@@ -70,23 +72,23 @@ void main() {
     if (driftAmount > 0.0) {
       float phaseX = hash2(seed * 17.13 + vec2(1.2, 4.7)) * 6.2831853;
       float phaseY = hash2(seed * 11.91 + vec2(8.6, 2.3)) * 6.2831853;
-      float speedX = 0.20 + hash2(seed * 5.7 + vec2(3.1, 9.2)) * 0.18;
-      float speedY = 0.16 + hash2(seed * 8.4 + vec2(6.8, 1.4)) * 0.16;
+      float speedX = 0.34 + hash2(seed * 5.7 + vec2(3.1, 9.2)) * 0.24;
+      float speedY = 0.28 + hash2(seed * 8.4 + vec2(6.8, 1.4)) * 0.22;
       vec2 drift = vec2(
         sin(uTime * speedX + phaseX),
         cos(uTime * speedY + phaseY)
       );
-      idleOffset += drift * uGridStep * 0.14 * driftAmount;
+      idleOffset += drift * uGridStep * 0.52 * driftAmount * uMicroDriftStrength;
     }
 
     float noiseAmount = uNoiseFieldEnabled * uIdleAmount;
     if (noiseAmount > 0.0) {
       vec2 fieldCoord = seed / max(uGridStep, vec2(0.0001));
-      vec2 nBase = fieldCoord * 0.075 + vec2(uTime * 0.035, -uTime * 0.028);
+      vec2 nBase = fieldCoord * 0.072 + vec2(uTime * 0.070, -uTime * 0.056);
       float n1 = noise(nBase + vec2(0.0, 13.1));
       float n2 = noise(nBase + vec2(17.8, 4.2));
       vec2 flow = vec2(n1 - 0.5, n2 - 0.5);
-      idleOffset += flow * uGridStep * 0.32 * noiseAmount;
+      idleOffset += flow * uGridStep * 1.05 * noiseAmount * uNoiseFieldStrength;
     }
   }
 

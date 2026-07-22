@@ -51,12 +51,14 @@ export class DitherMorph {
         uIdleAmount: this.regl.prop('idleAmount'),
         uMicroDriftEnabled: this.regl.prop('microDriftEnabled'),
         uNoiseFieldEnabled: this.regl.prop('noiseFieldEnabled'),
+        uMicroDriftStrength: this.regl.prop('microDriftStrength'),
+        uNoiseFieldStrength: this.regl.prop('noiseFieldStrength'),
         uGridStep: this.regl.prop('gridStep')
       },
       primitive: 'points',
       count: this.regl.prop('count'),
       depth: { enable: false },
-      blend: { enable: true, func: { srcRGB: 'src alpha', srcAlpha: 1, dstRGB: 'one minus src alpha', dstAlpha: 1 } }
+      blend: { enable: true, func: { srcRGB: 'src alpha', dstRGB: 'one minus src alpha', srcAlpha: 'one', dstAlpha: 'one minus src alpha' } }
     });
     this.images = [];
     this.dataSets = [];
@@ -168,9 +170,7 @@ export class DitherMorph {
     const dpr = Math.min(2.25, window.devicePixelRatio || 1);
     const pointSize = Math.min(this.canvas.clientWidth / this.cols, this.canvas.clientHeight / this.rows) * Number(this.settings.pointSize);
     const time = (performance.now() - this.startTime) * 0.001;
-    const morphStillness = 1 - clamp(Math.abs(this.target - this.current) * 18, 0, 1);
-    const pointerStillness = 1 - clamp(this.mouse.active * 1.1, 0, 1);
-    const idleAmount = morphStillness * pointerStillness;
+    const idleAmount = 1;
 
     this.regl.poll();
     this.regl.clear({ color: [...background, transparentBackground ? 0 : 1], depth: 1 });
@@ -188,6 +188,8 @@ export class DitherMorph {
       idleAmount,
       microDriftEnabled: this.settings.microDrift ? 1 : 0,
       noiseFieldEnabled: this.settings.noiseField ? 1 : 0,
+      microDriftStrength: Number(this.settings.microDriftStrength ?? 0.85),
+      noiseFieldStrength: Number(this.settings.noiseFieldStrength ?? 0.95),
       gridStep: [2 / Math.max(1, this.cols), 2 / Math.max(1, this.rows)],
       count: this.particleCount
     });

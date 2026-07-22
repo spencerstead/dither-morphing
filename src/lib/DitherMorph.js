@@ -12,7 +12,7 @@ export class DitherMorph {
     this.canvas = canvas;
     this.onStatus = onStatus;
     this.onFrame = onFrame;
-    const contextOptions = { antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+    const contextOptions = { antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
     const gl = canvas.getContext('webgl', contextOptions) || canvas.getContext('experimental-webgl', contextOptions);
     if (!gl) throw new Error('WebGL is required.');
     this.regl = createREGL({ gl, profile: false });
@@ -31,7 +31,8 @@ export class DitherMorph {
       uniforms: {
         uMorph: this.regl.prop('morph'), uMouse: this.regl.prop('mouse'), uMouseActive: this.regl.prop('mouseActive'),
         uRadius: this.regl.prop('radius'), uPull: this.regl.prop('pull'), uAspect: this.regl.prop('aspect'),
-        uPointSize: this.regl.prop('pointSize'), uDpr: this.regl.prop('dpr'), uCircle: this.regl.prop('circle')
+        uPointSize: this.regl.prop('pointSize'), uDpr: this.regl.prop('dpr'), uCircle: this.regl.prop('circle'),
+        uBreathingEnabled: this.regl.prop('breathingEnabled'), uTime: this.regl.prop('time'), uIdleAmount: this.regl.prop('idleAmount')
       },
       primitive: 'points',
       count: this.regl.prop('count'),
@@ -47,6 +48,7 @@ export class DitherMorph {
     this.particleCount = 0;
     this.mouse = { x: 0, y: 0, targetX: 0, targetY: 0, active: 0, targetActive: 0 };
     this.settings = null;
+    this.startTime = performance.now();
     this.resizeObserver = new ResizeObserver(() => this.scheduleRebuild());
     this.resizeObserver.observe(canvas);
   }
@@ -126,7 +128,7 @@ export class DitherMorph {
     }
   }
 
-  render() {
+  render({ transparentBackground = false } = {}) {
     if (!this.settings || !this.dataSets.length) return;
     if (this.resize()) this.scheduleRebuild();
     this.current = lerp(this.current, this.target, 0.09);
@@ -142,13 +144,27 @@ export class DitherMorph {
     const background = hexToRgb(this.settings.bgColor);
     const dpr = Math.min(2.25, window.devicePixelRatio || 1);
     const pointSize = Math.min(this.canvas.clientWidth / this.cols, this.canvas.clientHeight / this.rows) * Number(this.settings.pointSize);
+    const time = (performance.now() - this.startTime) * 0.001;
+    const morphStillness = 1 - clamp(Math.abs(this.target - this.current) * 18, 0, 1);
+    const pointerStillness = 1 - clamp(this.mouse.active * 1.1, 0, 1);
+    const idleAmount = (this.settings.breathing ? 1 : 0) * morphStillness * pointerStillness;
+
     this.regl.poll();
-    this.regl.clear({ color: [...background, 1], depth: 1 });
+    this.regl.clear({ color: [...background, transparentBackground ? 0 : 1], depth: 1 });
     this.drawPoints({
-      morph, mouse: [this.mouse.x, this.mouse.y], mouseActive: this.mouse.active,
-      radius: Number(this.settings.radius), pull: Number(this.settings.pull),
-      aspect: this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight), pointSize, dpr,
-      circle: this.settings.shape === 'circle' ? 1 : 0, count: this.particleCount
+      morph,
+      mouse: [this.mouse.x, this.mouse.y],
+      mouseActive: this.mouse.active,
+      radius: Number(this.settings.radius),
+      pull: Number(this.settings.pull),
+      aspect: this.canvas.clientWidth / Math.max(1, this.canvas.clientHeight),
+      pointSize,
+      dpr,
+      circle: this.settings.shape === 'circle' ? 1 : 0,
+      breathingEnabled: this.settings.breathing ? 1 : 0,
+      time,
+      idleAmount,
+      count: this.particleCount
     });
     this.onFrame({ current: clampedCurrent, imageCount: this.images.length, activeCount: this.dataSets[Math.round(clampedCurrent)]?.activeCount || 0 });
   }
@@ -163,12 +179,13 @@ export class DitherMorph {
     this.frameLoop = null;
   }
 
-  exportPNG(filename = `dither-morph-${Date.now()}.png`) {
-    this.render();
+  exportPNG(filename = `dither-morph-${Date.now()}.png`, { transparentBackground = false } = {}) {
+    this.render({ transparentBackground });
     const link = document.createElement('a');
     link.download = filename;
     link.href = this.canvas.toDataURL('image/png');
     link.click();
+    if (transparentBackground) this.render();
   }
 
   destroy() {

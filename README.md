@@ -5,29 +5,30 @@ A reusable, Vercel-ready WebGL component that converts multiple images into Baye
 ## Stack
 
 - **Vite** for local development and optimized production bundling
-- **regl** for WebGL state, reusable buffers, shaders, and draw commands
+- **regl** for WebGL state, buffers, shaders, and draw commands
 - **d3-quadtree** for one-to-one nearest-neighbor particle matching
 - Plain ES modules and CSS; no framework required
 
-## Structure
+## Project structure
 
 ```text
 src/
-  main.js                 Demo wiring and controls
-  styles.css              Section and demo styling
+  main.js                 Demo-page wiring and controls
+  styles.css              Demo and section styling
   lib/
-    DitherMorph.js        Reusable renderer class
+    DitherMorph.js        Reusable renderer/component class
     field.js              Bayer sampling and image loading
-    matching.js           Quadtree matching and curved paths
+    matching.js           Quadtree matching and curved flow paths
     shaders.js            Vertex and fragment shaders
     index.js              Public exports
-public/favicon.svg
-index.html
+public/
+  favicon.svg
+index.html                Vite demo entry
 vite.config.js
 vercel.json
 ```
 
-## Local development
+## Run locally
 
 ```bash
 npm install
@@ -41,34 +42,36 @@ npm run build
 npm run preview
 ```
 
-Vite writes the production bundle to `dist/`.
+The production bundle is written to `dist/`.
 
 ## Deploy to Vercel
 
-Push the folder to GitHub and import it in Vercel, or run:
+Push the folder to a Git repository and import it in Vercel, or run:
 
 ```bash
 npx vercel
 npx vercel --prod
 ```
 
-## Embed it in a website section
+Vercel will use the Vite build command and deploy `dist/`.
 
-Install the renderer dependencies in the host project:
+## Embed in an existing website section
+
+Install the renderer dependencies in the host site:
 
 ```bash
 npm install regl d3-quadtree
 ```
 
-Copy `src/lib/` into the host project and mount it on a canvas:
+Copy `src/lib/` into the host project, then mount the renderer onto a canvas:
 
 ```js
-import { DitherMorph } from './lib/index.js';
+import { DitherMorph, fileToImage, createThumbnail } from './lib/index.js';
 
 const canvas = document.querySelector('#brand-dither-canvas');
 const morph = new DitherMorph({ canvas });
 
-morph.setSettings({
+const settings = {
   density: 132,
   pointSize: 0.82,
   radius: 0.34,
@@ -78,18 +81,25 @@ morph.setSettings({
   colorMode: 'mono',
   bgColor: '#f4f3ef',
   inkColor: '#111111',
-  invert: false
-});
+  invert: false,
+  breathing: true,
+  transparentExport: false
+};
 
+morph.setSettings(settings);
 morph.setImages([
   { source: imageElementOne, name: 'Image one', thumb: '' },
   { source: imageElementTwo, name: 'Image two', thumb: '' }
 ]);
 
-morph.start();
+function frame() {
+  morph.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
 ```
 
-The section and canvas need explicit dimensions:
+The containing section must give the canvas a real rendered size:
 
 ```css
 .brand-dither-section {
@@ -108,6 +118,8 @@ The section and canvas need explicit dimensions:
 
 ### Pointer input
 
+Pass section-relative clip-space coordinates from `-1` to `1`:
+
 ```js
 canvas.addEventListener('pointermove', (event) => {
   const rect = canvas.getBoundingClientRect();
@@ -119,33 +131,36 @@ canvas.addEventListener('pointermove', (event) => {
 canvas.addEventListener('pointerleave', () => morph.clearPointer());
 ```
 
-### Scroll progress
-
-The renderer does not own the page scroll. Map any normalized section progress into `setProgress(0…1)`:
+### Scroll input
 
 ```js
-function updateFromPageScroll() {
-  const rect = section.getBoundingClientRect();
-  const travel = window.innerHeight + rect.height;
-  const progress = Math.min(1, Math.max(0, (window.innerHeight - rect.top) / travel));
-  morph.setProgress(progress);
-}
-
-window.addEventListener('scroll', updateFromPageScroll, { passive: true });
+section.addEventListener('wheel', (event) => {
+  event.preventDefault();
+  morph.setTarget(morph.target + event.deltaY * 0.0015);
+}, { passive: false });
 ```
-
-The same method can be driven by GSAP ScrollTrigger, Lenis, Framer Motion, or another scroll system already used by the host site.
 
 ### Cleanup
 
-Call `morph.destroy()` when a client-side route or component unmounts the section.
+Call `morph.destroy()` when the section is removed or when a client-side route unmounts it.
 
-## Performance design
+## Performance notes
 
-- Source images are sampled only during field rebuilds, not every frame.
-- Adjacent-image correspondence is computed with a quadtree and cached.
-- Rendering uses one WebGL point draw call per frame.
-- GPU buffers are reused as image pairs change.
-- Resize work is debounced through `ResizeObserver`.
-- The demo avoids unnecessary per-frame DOM writes.
-- Reduce `density` for small mobile sections.
+- Images are sampled only when the field is rebuilt, not every animation frame.
+- Particle correspondence is computed once per adjacent image pair and cached.
+- The animation uses one WebGL point draw call per frame.
+- GPU buffers are reused rather than recreated during animation.
+- The component observes its canvas size and rebuilds only after resize settles.
+- Lower `density` on mobile or when the section occupies a small viewport.
+
+
+## New in this version
+
+- **Threshold breathing toggle**: a subtle idle shimmer that only becomes active when the field is at rest.
+- **Transparent PNG export option**: export the current frame without the background color.
+
+### Export with transparency
+
+```js
+morph.exportPNG('dither.png', { transparentBackground: true });
+```

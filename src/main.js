@@ -9,16 +9,33 @@ const thumbs = document.querySelector('#thumbs');
 const fileInput = document.querySelector('#fileInput');
 
 const controls = {
-  density: document.querySelector('#density'), pointSize: document.querySelector('#pointSize'), radius: document.querySelector('#radius'),
-  pull: document.querySelector('#pull'), contrast: document.querySelector('#contrast'), shape: document.querySelector('#shape'),
-  colorMode: document.querySelector('#colorMode'), bgColor: document.querySelector('#bgColor'), inkColor: document.querySelector('#inkColor'),
-  invert: document.querySelector('#invert')
+  density: document.querySelector('#density'),
+  pointSize: document.querySelector('#pointSize'),
+  radius: document.querySelector('#radius'),
+  pull: document.querySelector('#pull'),
+  contrast: document.querySelector('#contrast'),
+  shape: document.querySelector('#shape'),
+  colorMode: document.querySelector('#colorMode'),
+  bgColor: document.querySelector('#bgColor'),
+  inkColor: document.querySelector('#inkColor'),
+  invert: document.querySelector('#invert'),
+  breathing: document.querySelector('#breathing'),
+  transparentExport: document.querySelector('#transparentExport')
 };
 
 const settings = () => ({
-  density: Number(controls.density.value), pointSize: Number(controls.pointSize.value), radius: Number(controls.radius.value),
-  pull: Number(controls.pull.value), contrast: Number(controls.contrast.value), shape: controls.shape.value,
-  colorMode: controls.colorMode.value, bgColor: controls.bgColor.value, inkColor: controls.inkColor.value, invert: controls.invert.checked
+  density: Number(controls.density.value),
+  pointSize: Number(controls.pointSize.value),
+  radius: Number(controls.radius.value),
+  pull: Number(controls.pull.value),
+  contrast: Number(controls.contrast.value),
+  shape: controls.shape.value,
+  colorMode: controls.colorMode.value,
+  bgColor: controls.bgColor.value,
+  inkColor: controls.inkColor.value,
+  invert: controls.invert.checked,
+  breathing: controls.breathing.checked,
+  transparentExport: controls.transparentExport.checked
 });
 
 let lastFrameLabel = '';
@@ -43,9 +60,14 @@ const morph = new DitherMorph({
 function renderThumbs() {
   thumbs.replaceChildren(...morph.images.map((entry, index) => {
     const button = document.createElement('button');
-    button.className = 'thumb'; button.type = 'button'; button.title = entry.name;
-    const image = document.createElement('img'); image.src = entry.thumb; image.alt = entry.name;
-    button.append(image); button.addEventListener('click', () => morph.setTarget(index));
+    button.className = 'thumb';
+    button.type = 'button';
+    button.title = entry.name;
+    const image = document.createElement('img');
+    image.src = entry.thumb;
+    image.alt = entry.name;
+    button.append(image);
+    button.addEventListener('click', () => morph.setTarget(index));
     return button;
   }));
 }
@@ -69,7 +91,9 @@ async function addFiles(files) {
     try {
       const source = await fileToImage(file);
       entries.push({ source, name: file.name, thumb: createThumbnail(source) });
-    } catch (error) { console.error(error); }
+    } catch (error) {
+      console.error(error);
+    }
   }
   if (!entries.length) return;
   morph.setSettings(settings());
@@ -79,7 +103,9 @@ async function addFiles(files) {
 
 for (const [name, input] of Object.entries(controls)) {
   const output = document.querySelector(`#${name}Out`);
-  const updateOutput = () => { if (output) output.value = input.type === 'range' && Number(input.step) < 1 ? Number(input.value).toFixed(2) : input.value; };
+  const updateOutput = () => {
+    if (output) output.value = input.type === 'range' && Number(input.step) < 1 ? Number(input.value).toFixed(2) : input.value;
+  };
   input.addEventListener('input', () => {
     updateOutput();
     morph.setSettings(settings());
@@ -90,7 +116,7 @@ for (const [name, input] of Object.entries(controls)) {
 }
 
 fileInput.addEventListener('change', event => addFiles(event.target.files));
-document.querySelector('#exportBtn').addEventListener('click', () => morph.exportPNG());
+document.querySelector('#exportBtn').addEventListener('click', () => morph.exportPNG(undefined, { transparentBackground: controls.transparentExport.checked }));
 document.querySelector('#demoBtn').addEventListener('click', loadDemo);
 
 section.addEventListener('wheel', event => {

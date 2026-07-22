@@ -17,9 +17,12 @@ uniform float uPull;
 uniform float uAspect;
 uniform float uPointSize;
 uniform float uDpr;
+uniform float uIdleAmount;
 
 varying vec3 vColor;
 varying float vAlpha;
+varying vec2 vSeed;
+varying float vIdleAmount;
 
 void main() {
   float t = clamp(uMorph, 0.0, 1.0);
@@ -45,6 +48,8 @@ void main() {
 
   vAlpha = both + leaving * leaveMask + entering * enterMask;
   vColor = both > 0.5 ? mix(aColor0, aColor1, eased) : (aPresence1 > 0.5 ? aColor1 : aColor0);
+  vSeed = both > 0.5 ? mix(aPosition0, aPosition1, 0.5) : (aPresence1 > 0.5 ? aPosition1 : aPosition0);
+  vIdleAmount = uIdleAmount;
 }
 `;
 
@@ -53,14 +58,34 @@ precision highp float;
 
 varying vec3 vColor;
 varying float vAlpha;
+varying vec2 vSeed;
+varying float vIdleAmount;
+
 uniform float uCircle;
+uniform float uBreathingEnabled;
+uniform float uTime;
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
 
 void main() {
   float alpha = vAlpha;
+
+  if (uBreathingEnabled > 0.5 && vIdleAmount > 0.001) {
+    float base = hash(vSeed * 29.7);
+    float shimmerA = sin(uTime * (0.48 + base * 0.21) + base * 6.2831853);
+    float shimmerB = sin(uTime * (0.21 + base * 0.13) + (1.0 - base) * 9.173);
+    float shimmer = 0.5 + 0.5 * (0.6 * shimmerA + 0.4 * shimmerB);
+    float breathe = mix(1.0, 0.90 + 0.10 * shimmer, vIdleAmount);
+    alpha *= breathe;
+  }
+
   if (uCircle > 0.5) {
     float distanceFromCenter = length(gl_PointCoord - 0.5);
     alpha *= 1.0 - smoothstep(0.42, 0.5, distanceFromCenter);
   }
+
   if (alpha < 0.01) discard;
   gl_FragColor = vec4(vColor, alpha);
 }
